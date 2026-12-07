@@ -45,7 +45,8 @@ unsigned int set_port_baudrate(unsigned int baud, int port_fd)
 
 #elif defined(HAVE_LINUX_TERMIOS_H)
 
-#include <linux/termios.h>
+//#include <linux/termios.h> // Compatability issue.
+#include <asm/termbits.h> // This provides the kernel's struct termios2 definition without introducing the conflicting structures
 #include <sys/ioctl.h>
 #include <sys/types.h>
 

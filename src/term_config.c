@@ -405,6 +405,18 @@ static int is_serial_port(const char *path, const struct device_path *dp)
 	return TRUE;
 }
 
+
+//GLib 2.64.6 is too old for g_ptr_array_sort_values()
+//This wrapper performs the additional dereferencing required by the older API, preserving the existing numerical sorting behaviour.
+
+static gint compare_seminum_compat(gconstpointer a, gconstpointer b)
+{
+    return compare_seminum(
+        *(gpointer const *)a,
+        *(gpointer const *)b
+    );
+}
+
 static GPtrArray *find_serial_ports(const struct device_path *devp)
 {
 	GPtrArray *ports = g_ptr_array_new();
@@ -426,7 +438,9 @@ static GPtrArray *find_serial_ports(const struct device_path *devp)
 		}
 	}
 
-	g_ptr_array_sort_values(ports, compare_seminum);
+	//g_ptr_array_sort_values(ports, compare_seminum);
+	g_ptr_array_sort(ports, compare_seminum_compat);
+
 	return ports;
 }
 
