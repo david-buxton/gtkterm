@@ -49,6 +49,7 @@
 #include <linux/serial.h>
 #endif
 
+#include "diagnostics.h"
 
 struct termios termios_save;
 int serial_port_fd = -1;
@@ -69,9 +70,12 @@ gboolean Lis_port(GIOChannel* src, GIOCondition cond, gpointer data)
 
 	while(bytes_read == BUFFER_RECEPTION)
 	{
-		bytes_read = read(serial_port_fd, c, BUFFER_RECEPTION);
+		bytes_read = read(serial_port_fd, c, BUFFER_RECEPTION);			// Reception of bytes. Standard POSIX system call via unistd.h
 		if(bytes_read > 0)
 		{
+
+			diagnostics_record_rx(bytes_read);
+
 			put_chars(c, bytes_read, config.crlfauto, config.esc_clear_screen);
 
 			if(config.car != -1 && waiting_for_char == TRUE)
@@ -125,7 +129,12 @@ int Send_chars(char *string, int length)
 			usleep(config.rs485_rts_time_before_transmit*1000);
 	}
 
-	bytes_written = write(serial_port_fd, string, length);
+	bytes_written = write(serial_port_fd, string, length);				// transmission of bytes
+
+	if(bytes_written > 0)
+	{
+    	diagnostics_record_tx(bytes_written);
+	}
 
 	/* RS485 half-duplex mode ? */
 	if( config.flux==3 )
