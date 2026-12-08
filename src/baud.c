@@ -25,13 +25,13 @@
 
 #include <config.h>
 
-#define CHK(x) do { if (x) return 0; } while (0)
+#define CHK(x) do { if (x) return 0; } while (0)	// returns 0 if x is true
 
 #ifdef HAVE_CFSETOBAUD
 
 #include "serial.h"
 
-unsigned int set_port_baudrate(unsigned int baud, int port_fd)
+unsigned int set_port_baudrate(unsigned int baud, int port_fd)			// BSD baud rate implementation
 {
 	struct termios tio;
 
@@ -43,7 +43,9 @@ unsigned int set_port_baudrate(unsigned int baud, int port_fd)
 	return cfgetobaud(&tio);
 }
 
-#elif defined(HAVE_LINUX_TERMIOS_H)
+//#elif defined(HAVE_LINUX_TERMIOS_H)
+//force meson to select the fallback posix baud rate implementation
+#elif 0
 
 //#include <linux/termios.h> // Compatability issue.
 #include <asm/termbits.h> // This provides the kernel's struct termios2 definition without introducing the conflicting structures
@@ -72,7 +74,7 @@ unsigned int set_port_baudrate(unsigned int baud, int port_fd)
 # define CIBAUD (CBAUD << 16)
 #endif
 
-unsigned int set_port_baudrate(unsigned int baud, int port_fd)
+unsigned int set_port_baudrate(unsigned int baud, int port_fd)			// Linux baud rate implementation
 {
 	struct termios2 tio;
 	CHK(ioctl(port_fd, TCGETS2, &tio));
@@ -84,7 +86,11 @@ unsigned int set_port_baudrate(unsigned int baud, int port_fd)
 	CHK(ioctl(port_fd, TCSETS2, &tio));
 	CHK(ioctl(port_fd, TCGETS2, &tio));
 
-	CHK((tio.c_cflag & CBAUD) ==  BOTHER);
+	CHK((tio.c_cflag & CBAUD) ==  BOTHER);		// checking if BOTHER is set, suspected bug
+
+	//#define CHK(x) do { if (x) return 0; } while (0)
+
+
 	return tio.c_ospeed;
 }
 
@@ -92,7 +98,8 @@ unsigned int set_port_baudrate(unsigned int baud, int port_fd)
 
 #include "serial.h"
 
-int set_port_baudrate(unsigned int baud, int port_fd)
+//int set_port_baudrate(unsigned int baud, int port_fd)					// Fallback POSIX baud rate implementation
+unsigned int set_port_baudrate(unsigned int baud, int port_fd)	// previous retrun type incompatible with serial.h
 {
 	struct termios tio;
 	speed_t speed;
@@ -111,7 +118,8 @@ int set_port_baudrate(unsigned int baud, int port_fd)
 	if (speed == B0)
 	{
 		errno = EINVAL;
-		return -1;
+		//return -1;	// previous retrun type incompatible with serial.h
+		return 0;
 	}
 
 	CHK(tcgetattr(port_fd, &tio));

@@ -109,11 +109,18 @@ extern void device_monitor_start(void)
 	/* Initial check */
 	udev_client = g_udev_client_new(subsystems);
 
-	if (g_udev_client_query_by_device_file(udev_client, config.port) == NULL) {
+	/*
+
+	if (g_udev_client_query_by_device_file(udev_client, config.port) == NULL) {	// if udev check fails
 		device_monitor_status(false);
 	} else {
 		device_monitor_status(true);
 	}
+
+
+	*/
+	device_monitor_status(true); // debug only for testing
+
 
 	/* Monitor device */
 	g_signal_connect(G_OBJECT(udev_client), "uevent",

@@ -105,6 +105,10 @@ gboolean Lis_port(GIOChannel* src, GIOCondition cond, gpointer data)
 
 gboolean io_err(GIOChannel* src, GIOCondition cond, gpointer data)
 {
+
+	g_print("Calling Close_port from %s, function %s, line %d\n",   // debug output
+	        __FILE__, __func__, __LINE__);
+
 	Close_port();
 	return TRUE;
 }
@@ -156,6 +160,9 @@ gboolean Config_port(void)
 	gchar *msg = NULL;
 	unsigned int speed_margin;
 
+	g_print("Calling Close_port from %s, function %s, line %d\n",   // debug output
+	        __FILE__, __func__, __LINE__);
+
 	Close_port();
 
 	serial_port_fd = open(config.port, O_RDWR | O_NOCTTY | O_NDELAY);
@@ -172,6 +179,10 @@ gboolean Config_port(void)
 
 	if (!isatty(serial_port_fd))
 	{
+
+		g_print("Calling Close_port from %s, function %s, line %d\n",   // debug output
+		        __FILE__, __func__, __LINE__);
+
 		Close_port();
 		msg = g_strdup_printf(_("%s is not a valid serial port\n"),
 				      config.port);
@@ -185,6 +196,12 @@ gboolean Config_port(void)
 	{
 	    if(flock(serial_port_fd, LOCK_EX | LOCK_NB) == -1)
 	    {
+
+
+				g_print("Calling Close_port from %s, function %s, line %d\n",   // debug output
+				        __FILE__, __func__, __LINE__);
+
+
 		Close_port();
 		msg = g_strdup_printf(_("Cannot lock port! The serial port may currently be in use by another program.\n"));
 		show_message(msg, MSG_ERR);
@@ -199,10 +216,17 @@ gboolean Config_port(void)
 	speed_margin = config.vitesse/(3*(2U+config.bits+!!config.parite));
 	serial_port_speed = set_port_baudrate(config.vitesse, serial_port_fd);
 
+	g_print("Requested baud: %u, actual baud: %u\n",
+        config.vitesse, serial_port_speed);
+
 	/* These comparisons handle integer wraparound correctly. */
 	if (serial_port_speed < config.vitesse - speed_margin ||
 	    serial_port_speed - speed_margin > config.vitesse)
 	{
+
+		g_print("Calling Close_port from %s, function %s, line %d\n",   // debug output
+		        __FILE__, __func__, __LINE__);
+
 		Close_port();
 		msg = g_strdup_printf(_("Unable to set baud rate %u"),
 					config.vitesse);
@@ -288,6 +312,8 @@ gboolean Config_port(void)
 
 	Set_local_echo(config.echo);
 
+	g_print("Config_port successful. FD: %d\n", serial_port_fd);
+
 	return TRUE;
 }
 
@@ -315,6 +341,8 @@ void Close_port(void)
 {
 	if(serial_port_fd != -1)
 	{
+		g_print("Closing serial port. FD: %d\n", serial_port_fd);	// this is happening when terminal has just been opened
+
 		if(callback_activated == TRUE)
 		{
 			g_source_remove(callback_handler_in);
@@ -383,12 +411,33 @@ int lis_sig(void)
 	{
 		if(ioctl(serial_port_fd, TIOCMGET, &stat_read) == -1)
 		{
+
+
 			/* Ignore EINVAL, as some serial ports
 			genuinely lack these lines */
 			/* Thanks to Elie De Brauwer on ubuntu launchpad */
-			if (errno != EINVAL)
+			//if (errno != EINVAL)
+
+		 /*
+		 * TIOCMGET retrieves the current state of modem control
+		 * signals (CTS, RTS, DTR, etc.).
+		 *
+		 * Pseudo-terminals do not support this operation, so ioctl()
+		 * returns -1 and sets errno to ENOTTY.
+		 *
+		 * Ignore both EINVAL and ENOTTY to prevent closing otherwise
+		 * functional serial connections.
+		 */
+
+			if (errno != EINVAL && errno != ENOTTY)
+
+
 			{
 				i18n_perror(_("Control signals read lis_sig"));
+
+				g_print("Calling Close_port from %s, function %s, line %d\n",   // debug output
+				        __FILE__, __func__, __LINE__);
+
 				Close_port();
 			}
 

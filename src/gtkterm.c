@@ -75,6 +75,9 @@ int main(int argc, char *argv[])
 
 	delete_buffer();
 
+	g_print("Calling Close_port from %s, function %s, line %d\n",	// debug output
+	        __FILE__, __func__, __LINE__);
+
 	Close_port();
 
 	return 0;

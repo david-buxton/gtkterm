@@ -893,6 +893,10 @@ void interface_open_port(void)
 
 void interface_close_port(void)
 {
+
+	g_print("Calling Close_port from %s, function %s, line %d\n",   // debug output
+	        __FILE__, __func__, __LINE__);
+
 	Close_port();
 
 	gchar *message;
@@ -944,7 +948,7 @@ gboolean Send_Hexadecimal(GtkWidget *widget, GdkEventKey *event, gpointer pointe
 		gtk_entry_set_text(GTK_ENTRY(widget), "");
 		g_free(message);
 		return FALSE;
-	}    
+	}
 
 	tokens = g_strsplit_set(text, " ;", -1);
 	buff = g_malloc(g_strv_length(tokens));
@@ -1031,10 +1035,10 @@ void edit_select_all_callback(GtkAction *action, gpointer data)
 // Callback for "key-press-event"
 gboolean on_key_press(GtkWidget *widget, GdkEventKey *event, gpointer user_data) {
     switch (event->keyval) {
-    case GDK_KEY_Up:        
+    case GDK_KEY_Up:
         set_saved_data(widget, TRUE);  // TRUE for KEY_UP
         return TRUE;  // Event handled
-    case GDK_KEY_Down:        
+    case GDK_KEY_Down:
         set_saved_data(widget, FALSE);  // FALSE for KEY_DOWN
         return TRUE;  // Event handled
     default:
