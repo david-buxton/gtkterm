@@ -43,9 +43,9 @@ unsigned int set_port_baudrate(unsigned int baud, int port_fd)			// BSD baud rat
 	return cfgetobaud(&tio);
 }
 
-//#elif defined(HAVE_LINUX_TERMIOS_H)
+#elif defined(HAVE_LINUX_TERMIOS_H)
 //force meson to select the fallback posix baud rate implementation
-#elif 0
+//#elif 0
 
 //#include <linux/termios.h> // Compatability issue.
 #include <asm/termbits.h> // This provides the kernel's struct termios2 definition without introducing the conflicting structures
@@ -86,10 +86,11 @@ unsigned int set_port_baudrate(unsigned int baud, int port_fd)			// Linux baud r
 	CHK(ioctl(port_fd, TCSETS2, &tio));
 	CHK(ioctl(port_fd, TCGETS2, &tio));
 
-	CHK((tio.c_cflag & CBAUD) ==  BOTHER);		// checking if BOTHER is set, suspected bug
+	//CHK((tio.c_cflag & CBAUD) ==  BOTHER);	// Original implementation returns failure when BOTHER is correctly set
+	CHK((tio.c_cflag & CBAUD) !=  BOTHER);		// Returns failure when BOTHER is not set.
 
-	//#define CHK(x) do { if (x) return 0; } while (0)
-
+	// CHK macro returns 0 if true
+	// ie originally returns
 
 	return tio.c_ospeed;
 }

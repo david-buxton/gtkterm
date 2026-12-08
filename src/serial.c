@@ -412,6 +412,12 @@ int lis_sig(void)
 		if(ioctl(serial_port_fd, TIOCMGET, &stat_read) == -1)
 		{
 
+			//Debug - Confirm that ENOTTY is encountered but the connection remains open
+
+			//int saved_errno = errno;	// other function calls, including our temporary diagnostic logging, could modify errno
+
+    	//g_print("errno = %d, EINVAL = %d, ENOTTY = %d\n",
+            //saved_errno, EINVAL, ENOTTY);
 
 			/* Ignore EINVAL, as some serial ports
 			genuinely lack these lines */
@@ -430,7 +436,9 @@ int lis_sig(void)
 		 */
 
 			if (errno != EINVAL && errno != ENOTTY)
-
+			//if (saved_errno != EINVAL && saved_errno != ENOTTY)
+			//if (errno != EINVAL) // for debug to Temporarily revert fix
+			//if (errno != EINVAL)	// Original condition which is too stringent for use with virtual serial ports ie ENOTTY would lead to port being closed
 
 			{
 				i18n_perror(_("Control signals read lis_sig"));

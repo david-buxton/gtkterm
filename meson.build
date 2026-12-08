@@ -49,4 +49,5 @@ config = declare_dependency(include_directories : include_directories('.'))
 
 subdir('data')
 subdir('src')
+subdir('tests')
 subdir('po')
