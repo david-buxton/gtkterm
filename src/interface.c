@@ -894,9 +894,6 @@ void interface_open_port(void)
 void interface_close_port(void)
 {
 
-	g_print("Calling Close_port from %s, function %s, line %d\n",   // debug output
-	        __FILE__, __func__, __LINE__);
-
 	Close_port();
 
 	gchar *message;

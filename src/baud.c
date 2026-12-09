@@ -25,13 +25,13 @@
 
 #include <config.h>
 
-#define CHK(x) do { if (x) return 0; } while (0)	// returns 0 if x is true
+#define CHK(x) do { if (x) return 0; } while (0)
 
 #ifdef HAVE_CFSETOBAUD
 
 #include "serial.h"
 
-unsigned int set_port_baudrate(unsigned int baud, int port_fd)			// BSD baud rate implementation
+unsigned int set_port_baudrate(unsigned int baud, int port_fd)
 {
 	struct termios tio;
 
@@ -44,11 +44,8 @@ unsigned int set_port_baudrate(unsigned int baud, int port_fd)			// BSD baud rat
 }
 
 #elif defined(HAVE_LINUX_TERMIOS_H)
-//force meson to select the fallback posix baud rate implementation
-//#elif 0
 
-//#include <linux/termios.h> // Compatability issue.
-#include <asm/termbits.h> // This provides the kernel's struct termios2 definition without introducing the conflicting structures
+#include <asm/termbits.h> // Ude this rather than linux/termios.h as this provides the kernel's struct termios2 definition without introducing the conflicting structures
 #include <sys/ioctl.h>
 #include <sys/types.h>
 
@@ -74,7 +71,7 @@ unsigned int set_port_baudrate(unsigned int baud, int port_fd)			// BSD baud rat
 # define CIBAUD (CBAUD << 16)
 #endif
 
-unsigned int set_port_baudrate(unsigned int baud, int port_fd)			// Linux baud rate implementation
+unsigned int set_port_baudrate(unsigned int baud, int port_fd)
 {
 	struct termios2 tio;
 	CHK(ioctl(port_fd, TCGETS2, &tio));
@@ -86,11 +83,7 @@ unsigned int set_port_baudrate(unsigned int baud, int port_fd)			// Linux baud r
 	CHK(ioctl(port_fd, TCSETS2, &tio));
 	CHK(ioctl(port_fd, TCGETS2, &tio));
 
-	//CHK((tio.c_cflag & CBAUD) ==  BOTHER);	// Original implementation returns failure when BOTHER is correctly set
 	CHK((tio.c_cflag & CBAUD) !=  BOTHER);		// Returns failure when BOTHER is not set.
-
-	// CHK macro returns 0 if true
-	// ie originally returns
 
 	return tio.c_ospeed;
 }
@@ -99,8 +92,7 @@ unsigned int set_port_baudrate(unsigned int baud, int port_fd)			// Linux baud r
 
 #include "serial.h"
 
-//int set_port_baudrate(unsigned int baud, int port_fd)					// Fallback POSIX baud rate implementation
-unsigned int set_port_baudrate(unsigned int baud, int port_fd)	// previous retrun type incompatible with serial.h
+unsigned int set_port_baudrate(unsigned int baud, int port_fd)
 {
 	struct termios tio;
 	speed_t speed;
@@ -119,7 +111,7 @@ unsigned int set_port_baudrate(unsigned int baud, int port_fd)	// previous retru
 	if (speed == B0)
 	{
 		errno = EINVAL;
-		//return -1;	// previous retrun type incompatible with serial.h
+
 		return 0;
 	}
 

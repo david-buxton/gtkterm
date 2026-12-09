@@ -109,19 +109,6 @@ extern void device_monitor_start(void)
 	/* Initial check */
 	udev_client = g_udev_client_new(subsystems);
 
-
-	/*
-	if (g_udev_client_query_by_device_file(udev_client, config.port) == NULL) {	// if udev check fails
-		device_monitor_status(false);
-	} else {
-		device_monitor_status(true);
-	}
-	*/
-
-	// Abive udev check does not prevent a port from being opened
-	// but it will shut an open port if the udev check does not pass
-	// Hence we replace with:
-
 	if (g_udev_client_query_by_device_file(udev_client, config.port) == NULL) {
     /* Preserve valid open ports not registered with udev,
      * such as pseudo-terminals. */
@@ -131,10 +118,6 @@ extern void device_monitor_start(void)
 		} else {
 		    device_monitor_status(true);
 		}
-
-		// If the udev lookup fails, only report the device as
-		// disconnected if the serial port is not already open.
-
 
 	/* Monitor device */
 	g_signal_connect(G_OBJECT(udev_client), "uevent",

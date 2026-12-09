@@ -1,87 +1,200 @@
-// Test1. test lis_sig()
+# GTKTerm serial communications regression tests
 
-Issue:
+## Overview
 
-lis_sig() is defined in serial.c and called by interface.c
+These tests verify changes intended to improve compatibility with Linux pseudo-terminals (PTYs), including virtual serial interfaces used for equipment simulation and serial-over-Ethernet integration.
 
-Unlike baud.c, however, serial.c may have numerous dependencies on other GTKTerm modules, which
-could cause linker errors when building our test executable.
+The changes address three issues:
 
-Approach:
+- Incorrect validation of the `BOTHER` flag during Linux baud rate configuration.
+- Closure of otherwise functional serial ports when modem control signals are unsupported (`ENOTTY`).
+- Closure of successfully opened virtual serial ports that are not registered with udev.
 
-Manual integration test
+## Automated regression tests
 
-NB. This regression test won't run automatically through meson test
+The automated tests in `tests.c` use the GLib testing framework and exercise the production baud rate configuration function using pseudo-terminals created with `openpty()`.
 
-Test procedure
+### Build and run
 
-1. Add a g_print() inside the ioctl() failure branch in lis_sig()       # done
-2. Run GTKTerm with a virtual serial port.                               # done
-3. Confirm that ENOTTY is encountered but the connection remains open.  # done
-4. Send and receive serial data to confirm continued operation.         # done
-5. Temporarily revert our fix to if (errno != EINVAL).              # done
-6. Repeat the test and confirm that GTKTerm closes the port.    # done
-7. Restore the fix and remove the temporary logging.  # done
+From the repository root:
 
-//Test 2.  test udev()
+```bash
+meson compile -C build
+meson test -C build --print-errorlogs
+```
 
-Test procedure:
+To run the regression test executable directly:
 
-1. Temporarily restore the original initial check in device_monitor_start()   # done
-2. Rebuild and run      # done
-3. expect the port to open successfully but then immediately close because udev cannot find the virtual serial device   # done
-4. Restore the fix
+```bash
+./build/tests/gtkterm_tests
+```
 
+### Results
 
-// Test 3. Disconnections and reconnections
+| Test | Expected result | Observed result |
+| --- | --- | --- |
+| Standard baud rate: 9600 | Returns 9600 | Pass |
+| Standard baud rate: 115200 | Returns 115200 | Pass |
+| Non-standard baud rate: 123456 | Returns 123456 | Pass |
+| Invalid file descriptor | Returns 0 | Pass |
 
-Test //	Expected behaviour // GTKTerm handles disconnection gracefully
+The non-standard baud rate test is skipped when the Linux `termios2` implementation is not selected.
 
-3.2. Terminate socat while connected
+The original inverted `BOTHER` comparison was temporarily restored to verify that the regression suite detects the defect. The 9600 baud test failed as expected, returning 0 instead of 9600. All four tests passed after restoring the fix.
 
-Send stream of data via simulated device:
+## Manual integration tests
 
-while true; do printf 'TEMP=23.5\r\n' > /dev/pts/4; sleep 1; done
+The following tests exercise the complete GTKTerm application. They are not executed automatically by Meson.
 
-terminate socat using Ctrl+C in its terminal
+### Test environment
 
-Observed: GTKTerm successfully detects the unexpected disconnection through the io_err() callback and closes the serial port.
+- Ubuntu 20.04, x86-64
+- GCC 9.4.0
+- GLib 2.64.6
+- GTK 3.24.20
+- Meson 1.11.2
+- `socat` for virtual serial port creation
 
+### Virtual serial port setup
 
-3.3 Reconnection // Communication can be restored without restarting the application if data stops and then socat is restarted
+Create a connected pair of pseudo-terminals:
 
-1. Stop the simulated data
-2. Restart socat
-3. Without restarting GTKTerm, attempt to reopen the virtual port through the GUI.
+```bash
+socat -d -d pty,raw,echo=0 pty,raw,echo=0
+```
 
-Observed - no issues, GKTerm again starts recieving data once the simulated device starts sending again
+Leave `socat` running and note the allocated device paths. The examples below use `/dev/pts/3` and `/dev/pts/4`; substitute the actual paths where necessary.
 
+Build and launch GTKTerm in a separate terminal:
 
-
-
-3.3. Attempt to open a nonexistent port	 // Appropriate error, no crash
-
-Observed -
-
-- Appropriate error message.
-- No application crash.
-- GUI remains responsive.
-
-
-
-3.4.  Bidirectional communication (RX and TX)	 // Both directions handled
-
-1. Start GTKTerm connected to /dev/pts/3 as normal
-2. In the simulated device terminal, stop the temperature transmission loop and run: cat /dev/pts/4
-3. Type STATUS into the GTKTerm window is this message will go from terminal and then to the cat terminal
-
-Observed - sucessful message transmission
-
-
-For all tests, Build and run commands used:
-
+```bash
 meson compile -C build
 ./build/src/gtkterm --port /dev/pts/3 --speed 9600
+```
 
+In a third terminal, simulate an instrument transmitting temperature readings once per second:
 
-// Physical hardware tests remain outstanding - To do
+```bash
+while true; do
+    printf 'TEMP=23.5\r\n' > /dev/pts/4
+    sleep 1
+done
+```
+
+### 1. Unsupported modem control signals
+
+**Objective:** Verify that `lis_sig()` does not close a functional serial connection when `TIOCMGET` fails with `ENOTTY`.
+
+**Procedure:**
+
+1. Temporarily add diagnostic logging to the failed `ioctl()` branch in `lis_sig()`.
+2. Launch GTKTerm using the virtual serial port.
+3. Confirm that `ENOTTY` is encountered and that serial communication remains operational.
+4. Temporarily restore the original condition, which ignores only `EINVAL`.
+5. Rebuild and repeat the test.
+6. Restore the corrected condition and remove the temporary logging.
+
+**Expected result:** Unsupported modem control signals do not cause the corrected implementation to close the port.
+
+**Observed result:** The original implementation closed the port. With the corrected implementation, the port remained open and data reception and transmission were successful.
+
+**Status:** Pass.
+
+### 2. udev startup compatibility
+
+**Objective:** Verify that an unsuccessful udev lookup does not invalidate an already-open virtual serial port.
+
+**Procedure:**
+
+1. Launch GTKTerm using the virtual serial port and verify data reception.
+2. Temporarily restore the original initial device check in `device_monitor_start()`.
+3. Rebuild and launch GTKTerm using the same port.
+4. Restore the corrected implementation, rebuild and repeat the test.
+
+**Expected result:** A successfully opened virtual serial port remains operational even if it is not registered with udev.
+
+**Observed result:** The original implementation closed the port immediately after successful configuration. With the corrected implementation, the port remained open and data reception resumed.
+
+**Status:** Pass.
+
+### 3. Unexpected disconnection
+
+**Objective:** Verify graceful handling of an unexpected virtual serial port disconnection.
+
+**Procedure:**
+
+1. Establish a connection and start the simulated temperature data stream.
+2. Terminate `socat` using Ctrl+C while GTKTerm is receiving data.
+3. Observe the application's behaviour.
+
+**Expected result:** GTKTerm detects the disconnection and closes the serial port without crashing.
+
+**Observed result:** The `io_err()` callback detected the failure and closed the serial port.
+
+**Status:** Pass.
+
+### 4. Manual reconnection
+
+**Objective:** Verify that communication can be restored without restarting GTKTerm.
+
+**Procedure:**
+
+1. Stop the simulated data transmission loop following disconnection.
+2. Restart `socat` and note the newly allocated device paths.
+3. Reopen the appropriate virtual serial port through the GTKTerm GUI.
+4. Restart the simulated data transmission using the corresponding peer port.
+
+**Expected result:** Data reception resumes without restarting GTKTerm.
+
+**Observed result:** Data reception resumed successfully.
+
+**Status:** Pass.
+
+### 5. Nonexistent serial port
+
+**Objective:** Verify graceful handling of an invalid device path.
+
+**Procedure:** Launch GTKTerm using a nonexistent serial port:
+
+```bash
+./build/src/gtkterm --port /dev/pts/9999 --speed 9600
+```
+
+**Expected result:** An appropriate error message is displayed and the application remains responsive.
+
+**Observed result:** An error message was displayed, the application did not crash and the GUI remained responsive.
+
+**Status:** Pass.
+
+### 6. Bidirectional communication
+
+**Objective:** Verify serial data reception (RX) and transmission (TX).
+
+**Procedure:**
+
+1. Establish the virtual serial connection and verify that the simulated temperature readings appear in GTKTerm.
+2. Stop the temperature transmission loop.
+3. In the simulated device terminal, run:
+
+   ```bash
+   cat /dev/pts/4
+   ```
+
+4. Type `STATUS` into the GTKTerm GUI.
+5. Confirm that the message appears in the terminal running `cat`.
+
+**Expected result:** Data is transferred successfully in both directions.
+
+**Observed result:** Temperature readings were received by GTKTerm and the `STATUS` message was successfully transmitted to the simulated device.
+
+**Status:** Pass.
+
+## Outstanding test coverage and limitations
+
+- Physical serial hardware regression testing.
+- Physical device removal and automatic reconnection.
+- Suspend/resume behaviour.
+- Automatic reconnection of virtual serial ports.
+- Independent verification of configured baud rates beyond the production function's return value.
+
+Pseudo-terminals validate software-level serial communication but cannot verify physical baud timing, electrical signalling or modem control lines. Compatibility with specific third-party serial-over-Ethernet products has not been verified.

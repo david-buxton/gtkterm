@@ -15,8 +15,6 @@ sources = [
 	'cmdline.h',
 	'device_monitor.c',
 	'device_monitor.h',
-	'diagnostics.c',
-  'diagnostics.h',
 	'files.c',
 	'files.h',
 	'gtkterm.c',

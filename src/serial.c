@@ -49,8 +49,6 @@
 #include <linux/serial.h>
 #endif
 
-#include "diagnostics.h"
-
 struct termios termios_save;
 int serial_port_fd = -1;
 static unsigned int serial_port_speed;
@@ -70,11 +68,9 @@ gboolean Lis_port(GIOChannel* src, GIOCondition cond, gpointer data)
 
 	while(bytes_read == BUFFER_RECEPTION)
 	{
-		bytes_read = read(serial_port_fd, c, BUFFER_RECEPTION);			// Reception of bytes. Standard POSIX system call via unistd.h
+		bytes_read = read(serial_port_fd, c, BUFFER_RECEPTION);
 		if(bytes_read > 0)
 		{
-
-			diagnostics_record_rx(bytes_read);
 
 			put_chars(c, bytes_read, config.crlfauto, config.esc_clear_screen);
 
@@ -105,10 +101,6 @@ gboolean Lis_port(GIOChannel* src, GIOCondition cond, gpointer data)
 
 gboolean io_err(GIOChannel* src, GIOCondition cond, gpointer data)
 {
-
-	g_print("Calling Close_port from %s, function %s, line %d\n",   // debug output
-	        __FILE__, __func__, __LINE__);
-
 	Close_port();
 	return TRUE;
 }
@@ -133,12 +125,7 @@ int Send_chars(char *string, int length)
 			usleep(config.rs485_rts_time_before_transmit*1000);
 	}
 
-	bytes_written = write(serial_port_fd, string, length);				// transmission of bytes
-
-	if(bytes_written > 0)
-	{
-    	diagnostics_record_tx(bytes_written);
-	}
+	bytes_written = write(serial_port_fd, string, length);
 
 	/* RS485 half-duplex mode ? */
 	if( config.flux==3 )
@@ -160,9 +147,6 @@ gboolean Config_port(void)
 	gchar *msg = NULL;
 	unsigned int speed_margin;
 
-	g_print("Calling Close_port from %s, function %s, line %d\n",   // debug output
-	        __FILE__, __func__, __LINE__);
-
 	Close_port();
 
 	serial_port_fd = open(config.port, O_RDWR | O_NOCTTY | O_NDELAY);
@@ -180,9 +164,6 @@ gboolean Config_port(void)
 	if (!isatty(serial_port_fd))
 	{
 
-		g_print("Calling Close_port from %s, function %s, line %d\n",   // debug output
-		        __FILE__, __func__, __LINE__);
-
 		Close_port();
 		msg = g_strdup_printf(_("%s is not a valid serial port\n"),
 				      config.port);
@@ -196,11 +177,6 @@ gboolean Config_port(void)
 	{
 	    if(flock(serial_port_fd, LOCK_EX | LOCK_NB) == -1)
 	    {
-
-
-				g_print("Calling Close_port from %s, function %s, line %d\n",   // debug output
-				        __FILE__, __func__, __LINE__);
-
 
 		Close_port();
 		msg = g_strdup_printf(_("Cannot lock port! The serial port may currently be in use by another program.\n"));
@@ -223,9 +199,6 @@ gboolean Config_port(void)
 	if (serial_port_speed < config.vitesse - speed_margin ||
 	    serial_port_speed - speed_margin > config.vitesse)
 	{
-
-		g_print("Calling Close_port from %s, function %s, line %d\n",   // debug output
-		        __FILE__, __func__, __LINE__);
 
 		Close_port();
 		msg = g_strdup_printf(_("Unable to set baud rate %u"),
@@ -341,7 +314,7 @@ void Close_port(void)
 {
 	if(serial_port_fd != -1)
 	{
-		g_print("Closing serial port. FD: %d\n", serial_port_fd);	// this is happening when terminal has just been opened
+		g_print("Closing serial port. FD: %d\n", serial_port_fd);
 
 		if(callback_activated == TRUE)
 		{
@@ -412,13 +385,6 @@ int lis_sig(void)
 		if(ioctl(serial_port_fd, TIOCMGET, &stat_read) == -1)
 		{
 
-			//Debug - Confirm that ENOTTY is encountered but the connection remains open
-
-			//int saved_errno = errno;	// other function calls, including our temporary diagnostic logging, could modify errno
-
-    	//g_print("errno = %d, EINVAL = %d, ENOTTY = %d\n",
-            //saved_errno, EINVAL, ENOTTY);
-
 			/* Ignore EINVAL, as some serial ports
 			genuinely lack these lines */
 			/* Thanks to Elie De Brauwer on ubuntu launchpad */
@@ -436,15 +402,9 @@ int lis_sig(void)
 		 */
 
 			if (errno != EINVAL && errno != ENOTTY)
-			//if (saved_errno != EINVAL && saved_errno != ENOTTY)
-			//if (errno != EINVAL) // for debug to Temporarily revert fix
-			//if (errno != EINVAL)	// Original condition which is too stringent for use with virtual serial ports ie ENOTTY would lead to port being closed
 
 			{
 				i18n_perror(_("Control signals read lis_sig"));
-
-				g_print("Calling Close_port from %s, function %s, line %d\n",   // debug output
-				        __FILE__, __func__, __LINE__);
 
 				Close_port();
 			}
